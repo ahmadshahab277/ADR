@@ -1,0 +1,154 @@
+[
+  {
+    "id": "offline_1",
+    "name": "Jinnah Postgraduate Medical Center",
+    "type": "Hospital",
+    "latitude": 24.8607,
+    "longitude": 67.0011,
+    "address": "Rafiqui Shaheed Road, Karachi",
+    "phone": "021-99201245",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_2",
+    "name": "Aga Khan University Hospital",
+    "type": "Hospital",
+    "latitude": 24.8994,
+    "longitude": 67.0778,
+    "address": "Stadium Road, Karachi",
+    "phone": "021-111-911-911",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_3",
+    "name": "Civil Hospital Karachi",
+    "type": "Hospital",
+    "latitude": 24.9200,
+    "longitude": 67.0333,
+    "address": "M.A. Jinnah Road, Karachi",
+    "phone": "021-99215700",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_4",
+    "name": "Lahore General Hospital",
+    "type": "Hospital",
+    "latitude": 31.5204,
+    "longitude": 74.3587,
+    "address": "Lahore",
+    "phone": "042-99211111",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_5",
+    "name": "Services Hospital Lahore",
+    "type": "Hospital",
+    "latitude": 31.4697,
+    "longitude": 74.2728,
+    "address": "Lahore",
+    "phone": "042-99211111",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_6",
+    "name": "Edhi Emergency Shelter - Karachi",
+    "type": "Shelter",
+    "latitude": 24.8607,
+    "longitude": 67.0011,
+    "address": "Karachi",
+    "phone": "115",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_7",
+    "name": "Red Crescent Shelter - Lahore",
+    "type": "Shelter",
+    "latitude": 31.5204,
+    "longitude": 74.3587,
+    "address": "Lahore",
+    "phone": "111-140-140",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_8",
+    "name": "Al-Khidmat Relief Shelter",
+    "type": "Shelter",
+    "latitude": 24.8607,
+    "longitude": 67.0011,
+    "address": "Karachi",
+    "phone": "111-114-114",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_9",
+    "name": "Badshahi Mosque",
+    "type": "Mosque",
+    "latitude": 31.5880,
+    "longitude": 74.3097,
+    "address": "Lahore",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_10",
+    "name": "Faisal Mosque",
+    "type": "Mosque",
+    "latitude": 33.7294,
+    "longitude": 73.0389,
+    "address": "Islamabad",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_11",
+    "name": "Tooba Mosque",
+    "type": "Mosque",
+    "latitude": 24.8607,
+    "longitude": 67.0011,
+    "address": "Karachi",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_12",
+    "name": "Government College University",
+    "type": "School",
+    "latitude": 31.5204,
+    "longitude": 74.3587,
+    "address": "Lahore",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_13",
+    "name": "Karachi University",
+    "type": "School",
+    "latitude": 24.9333,
+    "longitude": 67.1167,
+    "address": "Karachi",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_14",
+    "name": "Quaid-e-Azam University",
+    "type": "School",
+    "latitude": 33.7294,
+    "longitude": 73.0389,
+    "address": "Islamabad",
+    "source": "Offline"
+  },
+  {
+    "id": "offline_15",
+    "name": "Shaukat Khanum Memorial Cancer Hospital",
+    "type": "Hospital",
+    "latitude": 31.4697,
+    "longitude": 74.2728,
+    "address": "Lahore",
+    "phone": "042-35905000",
+    "source": "Offline"
+  }
+]
+
+
+
+
+
+
+
+

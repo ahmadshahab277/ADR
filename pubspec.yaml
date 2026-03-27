@@ -1,0 +1,75 @@
+name: disaster_sos_app
+description: A Disaster SOS mobile app to help users send emergency alerts
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # UI & Icons
+  cupertino_icons: ^1.0.6
+  material_design_icons_flutter: ^7.0.7296
+  
+  # Navigation
+  go_router: ^13.0.0
+  
+  # Location & Maps
+  location: ^5.0.3
+  google_maps_flutter: ^2.5.0
+  
+  # State Management
+  provider: ^6.1.1
+  
+  # HTTP (for future API calls)
+  http: ^1.1.0
+  
+  # Shared Preferences (for local storage)
+  shared_preferences: ^2.2.2
+  
+  # MODULE 2: Supabase Backend Integration
+  supabase_flutter: ^2.5.6
+  
+  # OFFLINE SOS FEATURE: Phone dialer and network detection
+  url_launcher: ^6.2.5
+  connectivity_plus: ^5.0.2
+  
+  # OFFLINE SAFE-ZONE MODULE: OpenStreetMap support
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  
+  # Font support for Urdu/Arabic script
+  google_fonts: ^6.2.1
+
+  # Device sensors (shake detection for SOS)
+  sensors_plus: ^3.0.2
+  image_picker: ^1.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+  
+  # Assets
+  assets:
+    - assets/data/
+    - assets/images/
+
+# App Icon Configuration
+# To generate custom icons:
+# 1. Add app_icon.png (1024x1024) to assets/icon/
+# 2. Run: flutter pub run flutter_launcher_icons
+# flutter_launcher_icons:
+#   android: true
+#   ios: false
+#   image_path: "assets/icon/app_icon.png"
+#   adaptive_icon_background: "#D32F2F"
+#   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+
