@@ -152,7 +152,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
 
       if (mounted) {
         if (success) {
-          _loadContacts();
+          await _loadContacts();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(contact == null

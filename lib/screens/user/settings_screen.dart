@@ -31,6 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _locationEnabled = true;
   bool _soundEnabled = true;
   String _lastSyncText = 'Never';
+  late EmergencyProvider _emergencyProvider;
 
   bool get _isUrdu => _currentLanguage == 'ur';
   String _tr(String en, String ur) => _isUrdu ? ur : en;
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _emergencyProvider = Provider.of<EmergencyProvider>(context, listen: false);
     // Defer loading to after first frame to avoid app pausing on route (e.g. web + SharedPreferences).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSettings();
@@ -57,14 +59,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (diff.inMinutes < 1) {
             _lastSyncText = language == 'ur' ? 'ابھی ابھی' : 'Just now';
           } else if (diff.inMinutes < 60) {
-            _lastSyncText =
-                language == 'ur' ? '${diff.inMinutes} منٹ پہلے' : '${diff.inMinutes} min ago';
+            _lastSyncText = language == 'ur'
+                ? '${diff.inMinutes} منٹ پہلے'
+                : '${diff.inMinutes} min ago';
           } else if (diff.inHours < 24) {
-            _lastSyncText =
-                language == 'ur' ? '${diff.inHours} گھنٹے پہلے' : '${diff.inHours} hours ago';
+            _lastSyncText = language == 'ur'
+                ? '${diff.inHours} گھنٹے پہلے'
+                : '${diff.inHours} hours ago';
           } else {
-            _lastSyncText =
-                language == 'ur' ? '${diff.inDays} دن پہلے' : '${diff.inDays} days ago';
+            _lastSyncText = language == 'ur'
+                ? '${diff.inDays} دن پہلے'
+                : '${diff.inDays} days ago';
           }
         } else {
           _lastSyncText = language == 'ur' ? 'کبھی نہیں' : 'Never';
@@ -82,7 +87,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() => _currentLanguage = language);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(language == 'ur' ? 'زبان تبدیل ہو گئی' : 'Language changed'),
+          content:
+              Text(language == 'ur' ? 'زبان تبدیل ہو گئی' : 'Language changed'),
           backgroundColor: AppTheme.successGreen,
         ),
       );
@@ -122,7 +128,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(MdiIcons.arrowLeft, color: Colors.white, size: 24),
+                    icon:
+                        Icon(MdiIcons.arrowLeft, color: Colors.white, size: 24),
                     onPressed: () => context.go('/user-home'),
                   ),
                   const SizedBox(width: 12),
@@ -141,7 +148,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         Text(
-                          _tr('Manage your preferences', 'اپنی ترجیحات کا انتظام کریں'),
+                          _tr('Manage your preferences',
+                              'اپنی ترجیحات کا انتظام کریں'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: Colors.white.withValues(alpha: 0.9),
                             fontSize: 12,
@@ -202,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: _notificationsEnabled,
                       onChanged: (value) =>
                           setState(() => _notificationsEnabled = value),
-                      activeColor: _primaryColor,
+                      activeThumbColor: _primaryColor,
                       activeTrackColor: _primaryColor.withValues(alpha: 0.35),
                     ),
                   ),
@@ -213,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: _locationEnabled,
                       onChanged: (value) =>
                           setState(() => _locationEnabled = value),
-                      activeColor: _primaryColor,
+                      activeThumbColor: _primaryColor,
                       activeTrackColor: _primaryColor.withValues(alpha: 0.35),
                     ),
                   ),
@@ -224,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: _soundEnabled,
                       onChanged: (value) =>
                           setState(() => _soundEnabled = value),
-                      activeColor: _primaryColor,
+                      activeThumbColor: _primaryColor,
                       activeTrackColor: _primaryColor.withValues(alpha: 0.35),
                     ),
                   ),
@@ -246,7 +254,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _buildGroupTile(
                     icon: MdiIcons.cloudSync,
-                    title: '${_tr('Last synced', 'آخری مطابقت')}: $_lastSyncText',
+                    title:
+                        '${_tr('Last synced', 'آخری مطابقت')}: $_lastSyncText',
                   ),
                   _buildGroupTile(
                     icon: MdiIcons.shieldCheck,
@@ -385,7 +394,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 Text(
-                  _tr('Manage your emergency preferences', 'اپنی ایمرجنسی ترجیحات کا نظم کریں'),
+                  _tr('Manage your emergency preferences',
+                      'اپنی ایمرجنسی ترجیحات کا نظم کریں'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
                     fontSize: 11,
@@ -591,6 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showLogoutDialog(BuildContext context, AuthProvider authProvider) {
+    final router = GoRouter.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -606,14 +617,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final router = GoRouter.of(context);
               try {
-                Provider.of<EmergencyProvider>(context, listen: false).unsubscribeFromRealtime();
+                _emergencyProvider.unsubscribeFromRealtime();
                 await authProvider.logout();
-                if (context.mounted) router.go('/login');
+                if (!mounted) return;
+                router.go('/login');
               } catch (e) {
                 if (kDebugMode) print('Logout error: $e');
-                if (context.mounted) router.go('/login');
+                if (!mounted) return;
+                router.go('/login');
               }
             },
             style: ElevatedButton.styleFrom(

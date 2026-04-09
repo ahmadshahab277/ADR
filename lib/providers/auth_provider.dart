@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 // MODULE 2: Supabase authentication service
 import '../services/supabase_auth_service.dart';
+import '../services/storage_service.dart';
 
 /// Authentication Provider
 /// Manages user authentication state
@@ -8,6 +9,7 @@ import '../services/supabase_auth_service.dart';
 class AuthProvider with ChangeNotifier {
   // MODULE 2: Supabase auth service (handles storage internally)
   final SupabaseAuthService _supabaseAuthService = SupabaseAuthService();
+  final StorageService _storageService = StorageService();
   
   bool _isAuthenticated = false;
   String? _userEmail;
@@ -25,41 +27,64 @@ class AuthProvider with ChangeNotifier {
   /// MODULE 2: Checks Supabase session first, then local storage
   Future<void> loadAuthState() async {
     try {
-      // MODULE 2: Try Supabase session first
-      final session = await _supabaseAuthService.getCurrentSession();
-      
-      if (session != null && session['userId'] != null) {
-        _isAuthenticated = true;
-        _userEmail = session['email'] as String?;
-        _userName = session['name'] as String?;
-        _userRole = session['role'] as String?;
-        _userId = session['userId'] as String?;
-        
-        // Save session locally for offline access
-        if (_userId != null && _userEmail != null && _userName != null && _userRole != null) {
-          await _supabaseAuthService.saveSessionLocally(
-            userId: _userId!,
-            email: _userEmail!,
-            name: _userName!,
-            role: _userRole!,
-          );
+      Map<String, dynamic>? session =
+          await _supabaseAuthService.getCurrentSession();
+
+      // Extra fallback for APK cold starts.
+      if (session == null) {
+        final local = await _storageService.getLoginSession();
+        if (local != null) {
+          session = {
+            'userId': local['userId'],
+            'email': local['email'],
+            'name': local['name'],
+            'role': local['role'],
+            'source': 'local',
+          };
         }
-        
-        notifyListeners();
-      } else {
-        // No valid session found - ensure state is cleared
-        _isAuthenticated = false;
-        _userEmail = null;
-        _userName = null;
-        _userRole = null;
-        _userId = null;
-        notifyListeners();
       }
+
+      final restoredUserId = (session?['userId'] as String?) ?? '';
+      if (restoredUserId.isNotEmpty) {
+        _isAuthenticated = true;
+        _userId = restoredUserId;
+        _userEmail = (session?['email'] as String?) ?? '';
+        _userName = (session?['name'] as String?) ?? 'User';
+        _userRole = (session?['role'] as String?) ?? 'user';
+
+        await _supabaseAuthService.saveSessionLocally(
+          userId: _userId!,
+          email: _userEmail!,
+          name: _userName!,
+          role: _userRole!,
+        );
+        notifyListeners();
+        return;
+      }
+
+      _isAuthenticated = false;
+      _userEmail = null;
+      _userName = null;
+      _userRole = null;
+      _userId = null;
+      notifyListeners();
     } catch (e) {
       if (kDebugMode) {
         print('Error loading auth state: $e');
       }
-      // On error, clear state
+      try {
+        final local = await _storageService.getLoginSession();
+        if (local != null && (local['userId'] ?? '').isNotEmpty) {
+          _isAuthenticated = true;
+          _userId = local['userId'];
+          _userEmail = local['email'];
+          _userName = local['name'];
+          _userRole = local['role'];
+          notifyListeners();
+          return;
+        }
+      } catch (_) {}
+
       _isAuthenticated = false;
       _userEmail = null;
       _userName = null;
@@ -144,15 +169,13 @@ class AuthProvider with ChangeNotifier {
         _userRole = result['role'] as String?;
         _userId = result['userId'] as String?;
         
-        // Save session locally
-        if (_userId != null && _userEmail != null && _userName != null && _userRole != null) {
-          await _supabaseAuthService.saveSessionLocally(
-            userId: _userId!,
-            email: _userEmail!,
-            name: _userName!,
-            role: _userRole!,
-          );
-        }
+        // Save session locally (always, with safe defaults)
+        await _supabaseAuthService.saveSessionLocally(
+          userId: _userId ?? '',
+          email: _userEmail ?? email,
+          name: _userName ?? 'User',
+          role: _userRole ?? 'user',
+        );
         
         notifyListeners();
         return true;

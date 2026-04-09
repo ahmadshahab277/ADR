@@ -22,11 +22,13 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
   static const Color _secondaryColor = Color(0xFF612D53);
   static const Color _textColor = Color(0xFF2C2C2C);
   late EmergencyProvider _emergencyProvider;
+  late AuthProvider _authProvider;
 
   @override
   void initState() {
     super.initState();
     _emergencyProvider = Provider.of<EmergencyProvider>(context, listen: false);
+    _authProvider = Provider.of<AuthProvider>(context, listen: false);
     _initializeEmergencies();
   }
 
@@ -202,36 +204,19 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
             icon: const Icon(Icons.logout),
             onPressed: () async {
               if (!mounted) return;
-
-              // Stop refreshing before logout
-              // (The _startRefreshing loop will stop when mounted becomes false)
-
-              // Get router reference before async operation
               final router = GoRouter.of(context);
 
               try {
-                // Clean up real-time subscriptions before logout
-                final emergencyProvider =
-                    Provider.of<EmergencyProvider>(context, listen: false);
-                emergencyProvider.unsubscribeFromRealtime();
-
-                // Sign out from auth
-                final authProvider =
-                    Provider.of<AuthProvider>(context, listen: false);
-                await authProvider.logout();
-
-                // Navigate to login screen using GoRouter
-                if (mounted) {
-                  router.go('/login');
-                }
+                _emergencyProvider.unsubscribeFromRealtime();
+                await _authProvider.logout();
+                if (!mounted) return;
+                router.go('/login');
               } catch (e) {
                 if (kDebugMode) {
                   print('Logout error: $e');
                 }
-                // If there's an error, still try to navigate
-                if (mounted) {
-                  router.go('/login');
-                }
+                if (!mounted) return;
+                router.go('/login');
               }
             },
             tooltip: 'Logout',
@@ -244,9 +229,9 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: _primaryColor,
-              borderRadius: const BorderRadius.only(
+              borderRadius: BorderRadius.only(
                 bottomLeft: Radius.circular(18),
                 bottomRight: Radius.circular(18),
               ),
@@ -281,7 +266,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
             child: emergencyProvider.isLoading
                 ? Center(
                     child: CircularProgressIndicator(
-                      valueColor: const AlwaysStoppedAnimation<Color>(_primaryColor),
+                      valueColor:
+                          const AlwaysStoppedAnimation<Color>(_primaryColor),
                       backgroundColor: _primaryColor.withValues(alpha: 0.15),
                     ),
                   )
@@ -322,7 +308,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                           itemCount: emergencies.length,
                           itemBuilder: (context, index) {
                             final emergency = emergencies[index];
-                            return _buildEmergencyCard(context, emergency, index);
+                            return _buildEmergencyCard(
+                                context, emergency, index);
                           },
                         ),
                       ),
@@ -413,7 +400,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                           ),
                           const SizedBox(height: 1),
                           Text(
-                            emergency['message'] as String? ?? 'Emergency reported',
+                            emergency['message'] as String? ??
+                                'Emergency reported',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -429,7 +417,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: _getPriorityColor(
                               emergency['priority'] as String? ?? 'Medium',
@@ -449,7 +438,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                         ),
                         const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: badgeColor.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(8),
@@ -470,7 +460,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Icon(Icons.location_on, size: 15, color: _textColor.withValues(alpha: 0.55)),
+                    Icon(Icons.location_on,
+                        size: 15, color: _textColor.withValues(alpha: 0.55)),
                     const SizedBox(width: 3),
                     Expanded(
                       child: Text(
@@ -481,7 +472,8 @@ class _ResponseDashboardScreenState extends State<ResponseDashboardScreen> {
                         ),
                       ),
                     ),
-                    Icon(Icons.schedule, size: 15, color: _textColor.withValues(alpha: 0.55)),
+                    Icon(Icons.schedule,
+                        size: 15, color: _textColor.withValues(alpha: 0.55)),
                     const SizedBox(width: 3),
                     Text(
                       _formatTimestamp(createdAt),

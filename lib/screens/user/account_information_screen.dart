@@ -147,7 +147,8 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(auth.lastError ?? 'Failed to update account information.'),
+        content:
+            Text(auth.lastError ?? 'Failed to update account information.'),
         backgroundColor: Colors.redAccent,
       ),
     );
@@ -200,7 +201,7 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                               _primaryColor.withValues(alpha: 0.12),
                           backgroundImage: _profileImageProvider(),
                           child: _selectedImagePath == null
-                              ? Icon(
+                              ? const Icon(
                                   Icons.camera_alt_outlined,
                                   color: _primaryColor,
                                   size: 28,
@@ -221,8 +222,9 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                   controller: _nameController,
                   label: 'Full Name',
                   icon: Icons.person_outline,
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Enter your name'
+                      : null,
                 ),
                 const SizedBox(height: 10),
                 _input(

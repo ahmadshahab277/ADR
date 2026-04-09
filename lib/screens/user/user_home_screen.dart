@@ -912,7 +912,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: isLoading
-                          ? SizedBox(
+                          ? const SizedBox(
                               height: 48,
                               child: Center(
                                 child: SizedBox(
@@ -960,7 +960,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: isLoading
-                          ? SizedBox(
+                          ? const SizedBox(
                               height: 48,
                               child: Center(
                                 child: SizedBox(
@@ -1372,7 +1372,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _sendSOSAlert(context, authProvider, emergencyProvider);
+              _sendSOSAlert(
+                context,
+                authProvider,
+                emergencyProvider,
+                fromShake: true,
+              );
             },
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.brandPrimaryDeep,
@@ -1388,8 +1393,9 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   Future<void> _sendSOSAlert(
     BuildContext context,
     AuthProvider authProvider,
-    EmergencyProvider emergencyProvider,
-  ) async {
+    EmergencyProvider emergencyProvider, {
+    bool fromShake = false,
+  }) async {
     if (authProvider.userId == null || !mounted) return;
 
     setState(() => _isSendingSos = true);
@@ -1427,10 +1433,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
     final success = await emergencyProvider.addEmergency(
       userId: authProvider.userId!,
-      emergencyType: 'SOS Panic',
+      emergencyType: fromShake ? 'Shake SOS Panic' : 'SOS Panic',
       latitude: lat,
       longitude: lng,
-      message: 'SOS alert – one tap panic button.',
+      message: fromShake
+          ? 'SOS alert triggered by phone shake gesture.'
+          : 'SOS alert – one tap panic button.',
       priority: 'High',
     );
 
@@ -1446,8 +1454,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_tr(
-              'Alert sent. Location unavailable – $locationError',
-              'الرٹ بھیج دیا گیا۔ مقام دستیاب نہیں – $locationError',
+              fromShake
+                  ? 'Shake alert sent to response team. Location unavailable – $locationError'
+                  : 'Alert sent. Location unavailable – $locationError',
+              fromShake
+                  ? 'فون ہلانے والا الرٹ رسپانس ٹیم کو بھیج دیا گیا۔ مقام دستیاب نہیں – $locationError'
+                  : 'الرٹ بھیج دیا گیا۔ مقام دستیاب نہیں – $locationError',
             )),
             backgroundColor: Colors.orange,
           ),
@@ -1456,8 +1468,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_tr(
-              'SOS alert sent. Response team notified.',
-              'SOS الرٹ بھیج دیا گیا۔ رسپانس ٹیم کو اطلاع دے دی گئی۔',
+              fromShake
+                  ? 'Shake alert sent. Response team notified.'
+                  : 'SOS alert sent. Response team notified.',
+              fromShake
+                  ? 'فون ہلانے والا الرٹ بھیج دیا گیا۔ رسپانس ٹیم کو اطلاع دے دی گئی۔'
+                  : 'SOS الرٹ بھیج دیا گیا۔ رسپانس ٹیم کو اطلاع دے دی گئی۔',
             )),
             backgroundColor: AppTheme.successGreen,
           ),
@@ -1626,7 +1642,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                 t.cancel();
                 Navigator.pop(ctx);
                 _isShakeCountdownActive = false;
-                _sendSOSAlert(context, authProvider, emergencyProvider);
+                _sendSOSAlert(
+                  context,
+                  authProvider,
+                  emergencyProvider,
+                  fromShake: true,
+                );
               } else {
                 setState(() {
                   secondsRemaining--;

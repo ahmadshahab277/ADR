@@ -518,6 +518,47 @@ class StorageService {
 
   static const String _keyEmergencyContacts = 'emergency_contacts';
 
+  Future<Map<String, dynamic>> _readEmergencyContactsMap(
+      SharedPreferences prefs) async {
+    final contactsJson = prefs.getString(_keyEmergencyContacts);
+    if (contactsJson == null || contactsJson.trim().isEmpty) {
+      return <String, dynamic>{};
+    }
+
+    try {
+      final decoded = json.decode(contactsJson);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+
+      // Backward compatibility: if previous data was saved as list, migrate it.
+      if (decoded is List) {
+        final migrated = <String, dynamic>{};
+        for (final item in decoded) {
+          if (item is Map<String, dynamic>) {
+            final id = (item['id']?.toString().trim().isNotEmpty ?? false)
+                ? item['id'].toString()
+                : DateTime.now().microsecondsSinceEpoch.toString();
+            migrated[id] = {
+              'id': id,
+              'name': (item['name'] ?? '').toString(),
+              'phoneNumber':
+                  (item['phoneNumber'] ?? item['phone'] ?? '').toString(),
+              'createdAt': (item['createdAt'] ?? DateTime.now().toIso8601String())
+                  .toString(),
+            };
+          }
+        }
+        await prefs.setString(_keyEmergencyContacts, json.encode(migrated));
+        return migrated;
+      }
+    } catch (_) {
+      // If corrupted JSON, reset contacts storage to avoid permanent save failures.
+      await prefs.setString(_keyEmergencyContacts, '{}');
+    }
+    return <String, dynamic>{};
+  }
+
   /// OFFLINE SOS FEATURE: Save emergency contact
   Future<bool> saveEmergencyContact({
     required String contactId,
@@ -526,8 +567,7 @@ class StorageService {
   }) async {
     try {
       final prefs = await _prefs;
-      final contactsJson = prefs.getString(_keyEmergencyContacts) ?? '{}';
-      final contacts = Map<String, dynamic>.from(json.decode(contactsJson));
+      final contacts = await _readEmergencyContactsMap(prefs);
       
       contacts[contactId] = {
         'id': contactId,
@@ -547,12 +587,16 @@ class StorageService {
   Future<List<Map<String, dynamic>>> getEmergencyContacts() async {
     try {
       final prefs = await _prefs;
-      final contactsJson = prefs.getString(_keyEmergencyContacts) ?? '{}';
-      final contacts = Map<String, dynamic>.from(json.decode(contactsJson));
+      final contacts = await _readEmergencyContactsMap(prefs);
       
       final contactsList = <Map<String, dynamic>>[];
       contacts.forEach((key, value) {
-        contactsList.add(Map<String, dynamic>.from(value));
+        final item = Map<String, dynamic>.from(value as Map);
+        item['id'] = (item['id'] ?? key).toString();
+        item['name'] = (item['name'] ?? '').toString();
+        item['phoneNumber'] =
+            (item['phoneNumber'] ?? item['phone'] ?? '').toString();
+        contactsList.add(item);
       });
       
       // Sort by name
@@ -568,8 +612,7 @@ class StorageService {
   Future<bool> deleteEmergencyContact(String contactId) async {
     try {
       final prefs = await _prefs;
-      final contactsJson = prefs.getString(_keyEmergencyContacts) ?? '{}';
-      final contacts = Map<String, dynamic>.from(json.decode(contactsJson));
+      final contacts = await _readEmergencyContactsMap(prefs);
       
       contacts.remove(contactId);
       await prefs.setString(_keyEmergencyContacts, json.encode(contacts));
