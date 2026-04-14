@@ -335,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           FilledButton(
-            onPressed: () {},
+            onPressed: () => context.go('/account-information'),
             style: FilledButton.styleFrom(
               backgroundColor: _primaryColor.withValues(alpha: 0.14),
               foregroundColor: _primaryColor,

@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide DistanceCalculator;
 import '../../models/safe_zone.dart';
 import '../../services/language_service.dart';
+import '../../services/offline_map_service.dart';
 import '../../services/safe_zone_service.dart';
 import '../../services/network_service.dart';
 import '../../utils/distance_calculator.dart' as dist_calc;
@@ -31,11 +32,14 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
   final SafeZoneService _safeZoneService = SafeZoneService();
   final LanguageService _languageService = LanguageService();
   final NetworkService _networkService = NetworkService();
+  final OfflineMapService _offlineMapService = OfflineMapService();
   final Location _location = Location();
 
   List<SafeZone> _filteredZones = [];
+  List<SafeZone> _allZones = [];
   bool _isLoading = true;
   bool _isOnline = false;
+  bool _hasOfflineFaisalabadTiles = false;
   String _selectedFilter = 'All';
   String _currentLanguage = 'en';
   double? _userLatitude;
@@ -52,6 +56,7 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
   void initState() {
     super.initState();
     _loadLanguage();
+    _loadOfflineMapAvailability();
     _initializeLocation();
   }
 
@@ -72,6 +77,13 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
     }
   }
 
+  Future<void> _loadOfflineMapAvailability() async {
+    if (kIsWeb) return;
+    final hasOfflineTiles = await _offlineMapService.hasFaisalabadOfflineTiles();
+    if (!mounted) return;
+    setState(() => _hasOfflineFaisalabadTiles = hasOfflineTiles);
+  }
+
   /// OFFLINE SAFE-ZONE MODULE: Get user location and load safe zones
   Future<void> _initializeLocation() async {
     setState(() {
@@ -79,11 +91,8 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
       _locationError = null;
     });
 
-    // Check network status
-    final hasInternet = await _networkService.hasInternetConnection();
-    setState(() {
-      _isOnline = hasInternet;
-    });
+    // Refresh connectivity in background so UI does not wait.
+    _refreshOnlineStatus();
 
     // Get user location
     try {
@@ -166,11 +175,11 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
         latitude: _userLatitude!,
         longitude: _userLongitude!,
         radiusKm: 5.0,
-        filterType: _selectedFilter == 'All' ? null : _selectedFilter,
       );
 
       setState(() {
-        _filteredZones = zones;
+        _allZones = zones;
+        _filteredZones = _applyFilterToZones(_allZones, _selectedFilter);
         if (_filteredZones.isEmpty) {
           _highlightedZoneIndex = 0;
         } else {
@@ -192,8 +201,32 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
   void _applyFilter(String type) {
     setState(() {
       _selectedFilter = type;
+      _filteredZones = _applyFilterToZones(_allZones, _selectedFilter);
+      if (_filteredZones.isEmpty) {
+        _highlightedZoneIndex = 0;
+      } else {
+        _highlightedZoneIndex = _highlightedZoneIndex.clamp(
+          0,
+          _filteredZones.length - 1,
+        );
+      }
     });
-    _loadSafeZones();
+  }
+
+  List<SafeZone> _applyFilterToZones(List<SafeZone> zones, String type) {
+    if (type == 'All') return List<SafeZone>.from(zones);
+    final normalizedFilter = type.trim().toLowerCase();
+    return zones
+        .where((z) => z.type.trim().toLowerCase() == normalizedFilter)
+        .toList();
+  }
+
+  Future<void> _refreshOnlineStatus() async {
+    try {
+      final hasInternet = await _networkService.hasInternetConnection();
+      if (!mounted) return;
+      setState(() => _isOnline = hasInternet);
+    } catch (_) {}
   }
 
   @override
@@ -263,11 +296,14 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
                     child: IconButton(
                       icon: Icon(_isOnline ? Icons.wifi : Icons.wifi_off, color: Colors.white),
                       onPressed: () {
+                        final offlineTilesActive = !_isOnline && _hasOfflineFaisalabadTiles && !kIsWeb;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(_isOnline
                                 ? _tr('Online: Using OpenStreetMap data', 'آن لائن: OpenStreetMap ڈیٹا استعمال ہو رہا ہے')
-                                : _tr('Offline: Using preloaded data', 'آف لائن: پہلے سے موجود ڈیٹا استعمال ہو رہا ہے')),
+                                : offlineTilesActive
+                                    ? _tr('Offline: Using Faisalabad tile package', 'آف لائن: فیصل آباد ٹائل پیکیج استعمال ہو رہا ہے')
+                                    : _tr('Offline: Using preloaded safe-zone data', 'آف لائن: پہلے سے موجود محفوظ مقام ڈیٹا استعمال ہو رہا ہے')),
                             duration: const Duration(seconds: 2),
                           ),
                         );
@@ -292,7 +328,7 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(28),
                     child: SizedBox.expand(
-                      child: _isOnline && _userLatitude != null && _userLongitude != null
+                      child: _userLatitude != null && _userLongitude != null
                           ? Stack(
                               fit: StackFit.expand,
                               children: [
@@ -351,8 +387,16 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
                         _mapTopIcon(Icons.my_location, _tr('My location', 'مقام')),
                         const SizedBox(width: 8),
                         _mapTopIcon(
-                          _isOnline ? Icons.wifi : Icons.wifi_off,
-                          _isOnline ? _tr('Online', 'آن لائن') : _tr('Offline', 'آف لائن'),
+                          _isOnline
+                              ? Icons.wifi
+                              : (_hasOfflineFaisalabadTiles && !kIsWeb
+                                    ? Icons.map
+                                    : Icons.wifi_off),
+                          _isOnline
+                              ? _tr('Online', 'آن لائن')
+                              : (_hasOfflineFaisalabadTiles && !kIsWeb
+                                    ? _tr('Offline Tiles', 'آف لائن ٹائلز')
+                                    : _tr('Offline', 'آف لائن')),
                         ),
                       ],
                     ),
@@ -695,15 +739,27 @@ class _SafeZoneScreenState extends State<SafeZoneScreen> {
       return _buildMapPlaceholder();
     }
 
+    final useOfflineTiles = !_isOnline && !kIsWeb && _hasOfflineFaisalabadTiles;
+
     return FlutterMap(
       options: MapOptions(
-        initialCenter: LatLng(_userLatitude!, _userLongitude!),
+        initialCenter: useOfflineTiles
+            ? const LatLng(
+                OfflineMapService.faisalabadLat,
+                OfflineMapService.faisalabadLng,
+              )
+            : LatLng(_userLatitude!, _userLongitude!),
         initialZoom: 13.0,
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: useOfflineTiles
+              ? '${OfflineMapService.offlineTilePrefix}{z}/{x}/{y}.png'
+              : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          subdomains: useOfflineTiles ? const <String>[] : const ['a', 'b', 'c'],
           userAgentPackageName: 'com.disaster.sos.app',
+          maxZoom: 19,
+          keepBuffer: 4,
         ),
         if (_filteredZones.isNotEmpty)
           PolylineLayer(

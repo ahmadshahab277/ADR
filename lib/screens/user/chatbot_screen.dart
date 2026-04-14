@@ -389,6 +389,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   /// MODULE 2: Always creates ticket in Supabase, checks for existing active tickets
   Future<void> _enterEmergencyMode(String emergencyMessage) async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final emergencyProvider =
+        Provider.of<EmergencyProvider>(context, listen: false);
     if (authProvider.userId == null) return;
 
     // MODULE 2: Check if user already has an active ticket
@@ -423,6 +425,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           'Ticket ID: $existingTicketId\n'
           'Status: $existingStatus\n\n'
           'Continuing with existing emergency...',
+        );
+        await _ensureEmergencyMirroredToResponseTeam(
+          userId: authProvider.userId!,
+          emergencyType:
+              (existingTicket['emergencyType'] as String?) ?? 'Other',
+          emergencyMessage: emergencyMessage,
+          emergencyProvider: emergencyProvider,
+          latitude: (existingTicket['latitude'] as num?)?.toDouble() ?? 0.0,
+          longitude: (existingTicket['longitude'] as num?)?.toDouble() ?? 0.0,
+          ticketId: existingTicketId,
         );
         return;
       }
@@ -500,6 +512,60 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         'Status: Waiting for Response',
       );
     }
+
+    // Ensure Response Team dashboard always receives this chat emergency.
+    await _ensureEmergencyMirroredToResponseTeam(
+      userId: authProvider.userId!,
+      emergencyType: emergencyType,
+      emergencyMessage: emergencyMessage,
+      emergencyProvider: emergencyProvider,
+      latitude: latitude ?? 0.0,
+      longitude: longitude ?? 0.0,
+      ticketId: ticketId,
+    );
+  }
+
+  Future<void> _ensureEmergencyMirroredToResponseTeam({
+    required String userId,
+    required String emergencyType,
+    required String emergencyMessage,
+    required EmergencyProvider emergencyProvider,
+    required double latitude,
+    required double longitude,
+    required String ticketId,
+  }) async {
+    await emergencyProvider.loadUserLatestEmergency(userId);
+    final latest = emergencyProvider.userLatestEmergency;
+    final latestStatus = (latest?['status'] as String?) ?? '';
+    final latestMessage = (latest?['message'] as String?) ?? '';
+    final hasActiveMirror = latest != null &&
+        latestStatus != 'Resolved' &&
+        latestStatus != 'Cancelled' &&
+        latestMessage.contains('Ticket ID: $ticketId');
+    if (hasActiveMirror) return;
+
+    final mirroredMessage =
+        '[Chat Emergency]\nTicket ID: $ticketId\n$emergencyMessage';
+    final created = await emergencyProvider.addEmergency(
+      userId: userId,
+      emergencyType: emergencyType,
+      latitude: latitude,
+      longitude: longitude,
+      message: mirroredMessage,
+      priority: _selectedPriority ?? 'High',
+    );
+    if (created) return;
+
+    // One short retry to improve reliability on flaky connections.
+    await Future.delayed(const Duration(milliseconds: 900));
+    await emergencyProvider.addEmergency(
+      userId: userId,
+      emergencyType: emergencyType,
+      latitude: latitude,
+      longitude: longitude,
+      message: mirroredMessage,
+      priority: _selectedPriority ?? 'High',
+    );
   }
 
   /// Scroll to bottom of chat

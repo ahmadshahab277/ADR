@@ -13,7 +13,9 @@ class SafeZoneService {
   final OSMService _osmService = OSMService();
   final NetworkService _networkService = NetworkService();
   static const String _cacheKey = 'cached_safe_zones';
+  static const String _cacheSavedAtKey = 'cached_safe_zones_saved_at';
   static const String _offlineAssetPath = 'assets/data/offline_safe_zones.json';
+  static const Duration _cacheTtl = Duration(hours: 6);
 
   /// Get safe zones (hybrid: OSM when online, offline when offline)
   /// OFFLINE SAFE-ZONE MODULE: Always returns data, works completely offline
@@ -25,7 +27,13 @@ class SafeZoneService {
   }) async {
     List<SafeZone> zones = [];
 
-    // Try to fetch from OSM if online
+    // Fast-path: use recent cache first for quick UI.
+    final cachedZones = await _loadCachedSafeZones();
+    if (cachedZones.isNotEmpty) {
+      zones = cachedZones;
+    }
+
+    // Try to fetch fresh data from OSM if online.
     final hasInternet = await _networkService.hasInternetConnection();
 
     if (hasInternet) {
@@ -39,22 +47,17 @@ class SafeZoneService {
         zones = osmData.map((data) => SafeZone.fromJson(data)).toList();
 
         // Cache the results for offline use
-        await _cacheSafeZones(zones);
+        if (zones.isNotEmpty) {
+          await _cacheSafeZones(zones);
+        }
       } catch (e) {
-        // If OSM fails, continue to offline fallback
+        // If OSM fails, continue with cached/offline fallback.
       }
     }
 
-    // If no OSM data or offline, load offline data
+    // If no OSM data or cache, load offline data
     if (zones.isEmpty) {
-      // Try to load cached OSM data first
-      final cachedZones = await _loadCachedSafeZones();
-      if (cachedZones.isNotEmpty) {
-        zones = cachedZones;
-      } else {
-        // Load from offline JSON assets
-        zones = await _loadOfflineSafeZones();
-      }
+      zones = await _loadOfflineSafeZones();
     }
 
     // Calculate distances for all zones
@@ -76,7 +79,10 @@ class SafeZoneService {
 
     // Apply type filter if specified
     if (filterType != null && filterType != 'All') {
-      zones = zones.where((z) => z.type == filterType).toList();
+      final normalizedFilter = filterType.trim().toLowerCase();
+      zones = zones
+          .where((z) => z.type.trim().toLowerCase() == normalizedFilter)
+          .toList();
     }
 
     return zones;
@@ -113,6 +119,10 @@ class SafeZoneService {
       final prefs = await SharedPreferences.getInstance();
       final jsonList = zones.map((z) => z.toJson()).toList();
       await prefs.setString(_cacheKey, json.encode(jsonList));
+      await prefs.setInt(
+        _cacheSavedAtKey,
+        DateTime.now().millisecondsSinceEpoch,
+      );
     } catch (e) {
       // Silently fail - caching is not critical
     }
@@ -124,6 +134,12 @@ class SafeZoneService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedJson = prefs.getString(_cacheKey);
+      final savedAtMillis = prefs.getInt(_cacheSavedAtKey);
+      if (savedAtMillis == null) return [];
+      final age = DateTime.now().difference(
+        DateTime.fromMillisecondsSinceEpoch(savedAtMillis),
+      );
+      if (age > _cacheTtl) return [];
       if (cachedJson != null) {
         final List<dynamic> jsonData = json.decode(cachedJson);
         return jsonData.map((data) => SafeZone.fromJson(data)).toList();

@@ -68,8 +68,15 @@ void main() async {
   runApp(const DisasterSOSApp());
 }
 
-class DisasterSOSApp extends StatelessWidget {
+class DisasterSOSApp extends StatefulWidget {
   const DisasterSOSApp({super.key});
+
+  @override
+  State<DisasterSOSApp> createState() => _DisasterSOSAppState();
+}
+
+class _DisasterSOSAppState extends State<DisasterSOSApp> {
+  DateTime? _lastBackPressedAt;
 
   @override
   Widget build(BuildContext context) {
@@ -93,13 +100,6 @@ class DisasterSOSApp extends StatelessWidget {
               if (didPop) return;
               
               final router = GoRouter.of(context);
-              final navigator = Navigator.of(context);
-              
-              // First, check if there's a dialog or bottom sheet to close
-              if (navigator.canPop()) {
-                navigator.pop();
-                return;
-              }
               
               // Get current location
               final currentLocation = router.routerDelegate.currentConfiguration.uri.path;
@@ -109,39 +109,32 @@ class DisasterSOSApp extends StatelessWidget {
                 SystemNavigator.pop();
                 return;
               }
-              
-              // For all other screens, navigate to appropriate home instead of exiting
-              // This ensures back button always navigates within the app
-              if (currentLocation.startsWith('/response-')) {
-                // Response team routes -> go to response dashboard
-                router.go('/response-dashboard');
-              } else if (currentLocation == '/user-home') {
-                // Only at user home, show exit confirmation
-                final shouldExit = await showDialog<bool>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    title: const Text('Exit App?'),
-                    content: const Text('Are you sure you want to exit Disaster SOS?'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(true),
-                        child: const Text('Exit'),
-                      ),
-                    ],
-                  ),
-                );
-                
-                if (shouldExit == true && context.mounted) {
-                  SystemNavigator.pop();
-                }
-              } else {
-                // All other user screens -> navigate back to user home first
-                router.go('/user-home');
+
+              // Required behavior:
+              // - From any non-home screen: go to home first
+              // - From home screen: exit app
+              final isResponseFlow = currentLocation.startsWith('/response-');
+              final homeRoute = isResponseFlow ? '/response-dashboard' : '/user-home';
+              if (currentLocation != homeRoute) {
+                router.go(homeRoute);
+                return;
               }
+
+              final now = DateTime.now();
+              final isSecondBackPress = _lastBackPressedAt != null &&
+                  now.difference(_lastBackPressedAt!) <= const Duration(seconds: 2);
+              if (isSecondBackPress) {
+                SystemNavigator.pop();
+                return;
+              }
+
+              _lastBackPressedAt = now;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Press back again to exit'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
             },
             child: child!,
           );

@@ -34,6 +34,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
   List<Map<String, dynamic>> _contacts = [];
   bool _isLoading = true;
   bool _isSendingLocation = false;
+  bool _isSavingContact = false;
   String _currentLanguage = 'en';
 
   bool get _isUrdu => _currentLanguage == 'ur';
@@ -92,7 +93,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
     final phoneController =
         TextEditingController(text: contact?['phoneNumber']);
 
-    final result = await showDialog<bool>(
+    final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(contact == null ? _tr('Add Contact', 'رابطہ شامل کریں') : _tr('Edit Contact', 'رابطہ ترمیم کریں')),
@@ -126,10 +127,32 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (nameController.text.trim().isNotEmpty &&
-                  phoneController.text.trim().isNotEmpty) {
-                Navigator.pop(context, true);
+              final name = nameController.text.trim();
+              final rawPhone = phoneController.text.trim();
+              final normalizedPhone =
+                  rawPhone.replaceAll(RegExp(r'\s+'), '');
+              final digitCount =
+                  RegExp(r'\d').allMatches(normalizedPhone).length;
+
+              if (name.isEmpty || normalizedPhone.isEmpty || digitCount < 7) {
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _tr(
+                        'Enter a valid name and phone number.',
+                        'براہ کرم درست نام اور فون نمبر درج کریں۔',
+                      ),
+                    ),
+                    backgroundColor: Colors.orange,
+                  ),
+                );
+                return;
               }
+
+              Navigator.pop(context, {
+                'name': name,
+                'phoneNumber': normalizedPhone,
+              });
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: _primaryColor,
@@ -141,14 +164,36 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       ),
     );
 
-    if (result == true) {
-      final contactId =
-          contact?['id'] ?? DateTime.now().millisecondsSinceEpoch.toString();
+    if (result != null && !_isSavingContact) {
+      final normalizedPhone = result['phoneNumber'] ?? '';
+      final duplicateExists = _contacts.any((c) =>
+          (c['id']?.toString() ?? '') != (contact?['id']?.toString() ?? '') &&
+          (c['phoneNumber']?.toString().replaceAll(RegExp(r'\s+'), '') ?? '') ==
+              normalizedPhone);
+
+      if (duplicateExists) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_tr(
+              'This phone number already exists in contacts.',
+              'یہ فون نمبر پہلے سے رابطوں میں موجود ہے۔',
+            )),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isSavingContact = true);
+      final contactId = contact?['id'] ??
+          DateTime.now().microsecondsSinceEpoch.toString();
       final success = await _storageService.saveEmergencyContact(
         contactId: contactId,
-        name: nameController.text.trim(),
-        phoneNumber: phoneController.text.trim(),
+        name: result['name'] ?? '',
+        phoneNumber: normalizedPhone,
       );
+      if (mounted) setState(() => _isSavingContact = false);
 
       if (mounted) {
         if (success) {

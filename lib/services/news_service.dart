@@ -9,17 +9,29 @@ class NewsService {
       'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH';
   static const String _pkGoogleNewsRss =
       'https://news.google.com/rss/search?q=Pakistan%20(earthquake%20OR%20flood%20OR%20fire%20OR%20blast%20OR%20bomb%20OR%20pandemic%20OR%20epidemic%20OR%20outbreak%20OR%20landslide%20OR%20storm)&hl=en-PK&gl=PK&ceid=PK:en';
+  static const Duration _requestTimeout = Duration(seconds: 5);
+  static const Duration _cacheTtl = Duration(minutes: 10);
 
-  Future<List<Map<String, String>>> fetchDailyUpdates({int limit = 6}) async {
+  static List<Map<String, String>>? _cache;
+  static DateTime? _cacheTime;
+
+  Future<List<Map<String, String>>> fetchDailyUpdates({
+    int limit = 6,
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh && _isCacheValid()) {
+      return _cache!.take(limit).toList();
+    }
+
     final results = <Map<String, String>>[];
 
-    try {
-      results.addAll(await _fetchGdacsEvents());
-    } catch (_) {}
-
-    try {
-      results.addAll(await _fetchPakistanGoogleNews());
-    } catch (_) {}
+    final responses = await Future.wait<List<Map<String, String>>>([
+      _safeFetch(_fetchGdacsEvents),
+      _safeFetch(_fetchPakistanGoogleNews),
+    ]);
+    for (final chunk in responses) {
+      results.addAll(chunk);
+    }
 
     final pakistanOnly = results.where((u) {
       final haystack = '${u['title'] ?? ''} ${u['location'] ?? ''}'.toLowerCase();
@@ -42,13 +54,41 @@ class NewsService {
       deduped.add(item);
     }
 
-    if (deduped.isEmpty) return _fallbackUpdates();
-    return deduped.take(limit).toList();
+    // If Pakistan-only filtering becomes too strict, keep global items as backup.
+    if (deduped.length < limit) {
+      for (final item in results) {
+        final key = (item['title'] ?? '').trim().toLowerCase();
+        if (key.isEmpty || seen.contains(key)) continue;
+        seen.add(key);
+        deduped.add(item);
+        if (deduped.length >= limit) break;
+      }
+    }
+
+    if (deduped.length < limit) {
+      for (final item in _fallbackUpdates()) {
+        final key = (item['title'] ?? '').trim().toLowerCase();
+        if (seen.contains(key)) continue;
+        seen.add(key);
+        deduped.add(item);
+        if (deduped.length >= limit) break;
+      }
+    }
+
+    if (deduped.isEmpty) {
+      final fallback = _fallbackUpdates().take(limit).toList();
+      _setCache(fallback);
+      return fallback;
+    }
+
+    final finalList = deduped.take(limit).toList();
+    _setCache(finalList);
+    return finalList;
   }
 
   Future<List<Map<String, String>>> _fetchGdacsEvents() async {
     final uri = Uri.parse(_gdacsUrl);
-    final response = await http.get(uri).timeout(const Duration(seconds: 10));
+    final response = await http.get(uri).timeout(_requestTimeout);
     if (response.statusCode != 200) return [];
 
     final decoded = json.decode(response.body) as Map<String, dynamic>;
@@ -88,7 +128,7 @@ class NewsService {
 
   Future<List<Map<String, String>>> _fetchPakistanGoogleNews() async {
     final uri = Uri.parse(_pkGoogleNewsRss);
-    final response = await http.get(uri).timeout(const Duration(seconds: 10));
+    final response = await http.get(uri).timeout(_requestTimeout);
     if (response.statusCode != 200) return [];
 
     final xml = response.body;
@@ -243,5 +283,25 @@ class NewsService {
     } catch (_) {
       return 'Recent';
     }
+  }
+
+  Future<List<Map<String, String>>> _safeFetch(
+    Future<List<Map<String, String>>> Function() loader,
+  ) async {
+    try {
+      return await loader();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  bool _isCacheValid() {
+    if (_cache == null || _cacheTime == null) return false;
+    return DateTime.now().difference(_cacheTime!) <= _cacheTtl;
+  }
+
+  void _setCache(List<Map<String, String>> data) {
+    _cache = List<Map<String, String>>.from(data);
+    _cacheTime = DateTime.now();
   }
 }

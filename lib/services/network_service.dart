@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 
 /// Network Service
 /// OFFLINE SOS FEATURE: Detects internet connectivity
@@ -14,6 +15,9 @@ class NetworkService {
       
       // Check if connected to any network
       if (connectivityResult == ConnectivityResult.none) {
+        // Browser connectivity detection is often inaccurate.
+        // Let web flows attempt network requests and fallback gracefully.
+        if (kIsWeb) return true;
         return false;
       }
       
@@ -21,6 +25,8 @@ class NetworkService {
       // In a real app, you might want to ping a server to verify actual internet access
       return connectivityResult != ConnectivityResult.none;
     } catch (e) {
+      // If detection fails on web, allow online attempts.
+      if (kIsWeb) return true;
       // If check fails, assume offline for safety
       return false;
     }

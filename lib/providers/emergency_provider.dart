@@ -17,6 +17,7 @@ class EmergencyProvider with ChangeNotifier {
   List<Map<String, dynamic>> _emergencies = [];
   Map<String, dynamic>? _userLatestEmergency;
   bool _isLoading = false;
+  bool _isDisposed = false;
 
   List<Map<String, dynamic>> get emergencies => _emergencies;
   Map<String, dynamic>? get userLatestEmergency => _userLatestEmergency;
@@ -26,7 +27,7 @@ class EmergencyProvider with ChangeNotifier {
   /// MODULE 2: Fetches from Supabase, falls back to local storage
   Future<void> loadAllEmergencies() async {
     _isLoading = true;
-    notifyListeners();
+    _safeNotifyListeners();
 
     try {
       // MODULE 2: Use Supabase emergency service
@@ -44,7 +45,7 @@ class EmergencyProvider with ChangeNotifier {
     }
 
     _isLoading = false;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Load latest emergency for a user
@@ -53,7 +54,7 @@ class EmergencyProvider with ChangeNotifier {
     try {
       // MODULE 2: Use Supabase emergency service
       _userLatestEmergency = await _supabaseEmergencyService.getLatestEmergencyForUser(userId);
-      notifyListeners();
+      _safeNotifyListeners();
     } catch (e) {
       if (kDebugMode) {
         print('Error loading user emergency: $e');
@@ -215,7 +216,7 @@ class EmergencyProvider with ChangeNotifier {
       onInsert: (emergency) {
         // New emergency created
         _emergencies.insert(0, emergency);
-        notifyListeners();
+        _safeNotifyListeners();
       },
       onUpdate: (emergency) {
         // Emergency updated
@@ -225,12 +226,12 @@ class EmergencyProvider with ChangeNotifier {
         } else {
           _emergencies.insert(0, emergency);
         }
-        notifyListeners();
+        _safeNotifyListeners();
       },
       onDelete: (emergency) {
         // Emergency deleted
         _emergencies.removeWhere((e) => e['id'] == emergency['id']);
-        notifyListeners();
+        _safeNotifyListeners();
       },
     );
   }
@@ -245,7 +246,7 @@ class EmergencyProvider with ChangeNotifier {
       onUpdate: (emergency) {
         // User's emergency updated
         _userLatestEmergency = emergency;
-        notifyListeners();
+        _safeNotifyListeners();
       },
     );
   }
@@ -267,8 +268,15 @@ class EmergencyProvider with ChangeNotifier {
   
   @override
   void dispose() {
+    _isDisposed = true;
     unsubscribeFromRealtime();
     super.dispose();
+  }
+
+  void _safeNotifyListeners() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
   }
 }
 

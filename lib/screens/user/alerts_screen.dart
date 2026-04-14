@@ -223,7 +223,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 return RefreshIndicator(
                   onRefresh: () async {
                     setState(() {
-                      _alertsFuture = _newsService.fetchDailyUpdates(limit: 12);
+                      _alertsFuture = _newsService.fetchDailyUpdates(
+                        limit: 12,
+                        forceRefresh: true,
+                      );
                     });
                     await _alertsFuture;
                   },

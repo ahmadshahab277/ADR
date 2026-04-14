@@ -54,6 +54,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   // Shake detection for SOS
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   DateTime? _lastShakeTime;
+  DateTime? _shakeStartTime;
+  DateTime? _lastStrongShakeSignalTime;
   bool _isShakeCountdownActive = false;
   Timer? _statusPollingTimer;
 
@@ -198,16 +200,36 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       final gZ = event.z / 9.81;
       final gForce = math.sqrt(gX * gX + gY * gY + gZ * gZ);
 
-      // Typical shake threshold ~2.7g
-      if (gForce > 2.7) {
+      // Require sustained shaking for 2 seconds to avoid accidental triggers.
+      const shakeThreshold = 2.7;
+      const holdDuration = Duration(seconds: 2);
+      const shakeGapTolerance = Duration(milliseconds: 350);
+
+      if (gForce > shakeThreshold) {
         final now = DateTime.now();
-        if (_lastShakeTime == null ||
-            now.difference(_lastShakeTime!) >
-                const Duration(milliseconds: 800)) {
+        _lastStrongShakeSignalTime = now;
+        _shakeStartTime ??= now;
+
+        final inCooldown = _lastShakeTime != null &&
+            now.difference(_lastShakeTime!) <
+                const Duration(seconds: 4);
+        if (!inCooldown &&
+            _shakeStartTime != null &&
+            now.difference(_shakeStartTime!) >= holdDuration &&
+            !_isShakeCountdownActive &&
+            mounted &&
+            !_isSendingSos) {
           _lastShakeTime = now;
-          if (!_isShakeCountdownActive && mounted && !_isSendingSos) {
-            _showShakeSosCountdown();
-          }
+          _shakeStartTime = null;
+          _lastStrongShakeSignalTime = null;
+          _showShakeSosCountdown();
+        }
+      } else {
+        final now = DateTime.now();
+        if (_lastStrongShakeSignalTime != null &&
+            now.difference(_lastStrongShakeSignalTime!) > shakeGapTolerance) {
+          _shakeStartTime = null;
+          _lastStrongShakeSignalTime = null;
         }
       }
     }, onError: (error) {
@@ -1479,11 +1501,56 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           ),
         );
       }
-      // Notify response team and also notify personal emergency contacts via SMS
+      // Notify response team and also notify personal emergency contacts via SMS.
       await _sendSosSmsToContacts(lat, lng);
-      _showCallContactsOption(context);
+      if (fromShake) {
+        await _forceCallPrimaryContact(context);
+      } else {
+        _showCallContactsOption(context);
+      }
     } else {
       _showSMSFallbackDialog(context, lat, lng);
+    }
+  }
+
+  Future<void> _forceCallPrimaryContact(BuildContext context) async {
+    try {
+      final contacts = await _storageService.getEmergencyContacts();
+      if (!context.mounted) return;
+      if (contacts.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _tr(
+                'Shake SOS sent. Add an emergency contact for auto-calling.',
+                'شیک SOS بھیج دیا گیا۔ خودکار کال کے لیے ایمرجنسی رابطہ شامل کریں۔',
+              ),
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return;
+      }
+
+      final phone = contacts.first['phoneNumber'] as String?;
+      if (phone == null || phone.trim().isEmpty) return;
+      await _sosCallService.makeCall(phone.trim());
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _tr(
+              'Calling your primary emergency contact now.',
+              'اب آپ کے پہلے ایمرجنسی رابطے کو کال کی جا رہی ہے۔',
+            ),
+          ),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('Force call on shake SOS failed: $e');
+      }
     }
   }
 
@@ -1619,7 +1686,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   void _showShakeSosCountdown() {
     _isShakeCountdownActive = true;
-    int secondsRemaining = 3;
+    int secondsRemaining = 1;
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final emergencyProvider =
@@ -1659,8 +1726,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
               title: Text(_tr('Shake detected', 'فون ہلنے کا پتہ چلا')),
               content: Text(
                 _tr(
-                  'Sending SOS alert in $secondsRemaining second${secondsRemaining == 1 ? '' : 's'}.\n\nHold your phone still or tap Cancel if this was accidental.',
-                  '$secondsRemaining سیکنڈ میں SOS الرٹ بھیجا جائے گا۔\n\nاگر یہ غلطی سے ہوا ہے تو فون ساکن رکھیں یا منسوخ پر ٹیپ کریں۔',
+                  'Shake held for 2 seconds. Sending SOS alert now.\n\nTap Cancel quickly if this was accidental.',
+                  '2 سیکنڈ تک فون ہلایا گیا۔ SOS الرٹ اب بھیجا جا رہا ہے۔\n\nاگر غلطی سے ہوا ہے تو فوراً منسوخ پر ٹیپ کریں۔',
                 ),
               ),
               actions: [
